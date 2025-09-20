@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>PONG</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Press Start 2P', cursive;
+            color: white;
+            overflow: hidden;
+        }
+        #container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #scores {
+            font-size: 3rem;
+            text-shadow: 2px 2px #ff00ff;
+            margin-bottom: 10px;
+        }
+        canvas {
+            background: black;
+            border: 4px solid #fff;
+            box-shadow: 0 0 25px #fff, 0 0 10px #00ffff inset;
+        }
+        .message-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .message-screen h1 {
+            color: #00ffff;
+            margin: 10px;
+        }
+        .message-screen p {
+            margin: 5px;
+            text-align: center;
+        }
+        .message-screen button {
+            background: #fff;
+            color: black;
+            border: 2px solid #00ffff;
+            padding: 10px 20px;
+            font-family: inherit;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        .message-screen button:hover {
+            background: #00ffff;
+            color: black;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="scores">0 - 0</div>
+        <canvas id="canvas"></canvas>
+        <div id="start-screen" class="message-screen">
+            <h1>PONG</h1>
+            <p>Player 1: W (up) / S (down)</p>
+            <p>Player 2: ArrowUp / ArrowDown</p>
+            <p>First to 5 wins!</p>
+            <button id="start-btn">Start Game</button>
+        </div>
+        <div id="win-screen" class="message-screen" style="display: none;">
+            <h1 id="winner"></h1>
+            <button id="play-again">Play Again</button>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const scoresDiv = document.getElementById('scores');
+        const startScreen = document.getElementById('start-screen');
+        const winScreen = document.getElementById('win-screen');
+        const winnerText = document.getElementById('winner');
+        const startBtn = document.getElementById('start-btn');
+        const playAgainBtn = document.getElementById('play-again');
+
+        let paddleWidth = 15;
+        let paddleHeight = 100;
+        let ballRadius = 10;
+        let paddleSpeed = 5;
+        let baseBallSpeed = 3;
+        let ballSpeedX = baseBallSpeed;
+        let ballSpeedY = baseBallSpeed;
+        let player1Y = 0;
+        let player2Y = 0;
+        let ballX = 0;
+        let ballY = 0;
+        let score1 = 0;
+        let score2 = 0;
+        let keys = {};
+        let isGameRunning = false;
+
+        function resizeCanvas() {
+            let w = window.innerWidth * 0.7;
+            let h = window.innerHeight * 0.7;
+            if (w > 1000) w = 1000;
+            if (h > 700) h = 700;
+            canvas.width = w;
+            canvas.height = h;
+            resetPositions();
+        }
+
+        function resetPositions() {
+            player1Y = (canvas.height - paddleHeight) / 2;
+            player2Y = player1Y;
+            ballX = canvas.width / 2;
+            ballY = canvas.height / 2;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        document.addEventListener('keydown', (e) => { keys[e.key] = true; });
+        document.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+        function resetBall(serveToPlayer2) {
+            ballX = canvas.width / 2;
+            ballY = canvas.height / 2;
+            ballSpeedX = serveToPlayer2 ? baseBallSpeed : -baseBallSpeed;
+            ballSpeedY = (Math.random() * 2 - 1) * baseBallSpeed;
+        }
+
+        function update() {
+            if (!isGameRunning) return;
+
+            // Move paddles
+            if (keys['w'] && player1Y > 0) player1Y -= paddleSpeed;
+            if (keys['s'] && player1Y < canvas.height - paddleHeight) player1Y += paddleSpeed;
+            if (keys['ArrowUp'] && player2Y > 0) player2Y -= paddleSpeed;
+            if (keys['ArrowDown'] && player2Y < canvas.height - paddleHeight) player2Y += paddleSpeed;
+
+            // Move ball
+            ballX += ballSpeedX;
+            ballY += ballSpeedY;
+
+            // Bounce off top/bottom
+            if (ballY - ballRadius < 0 || ballY + ballRadius > canvas.height) {
+                ballSpeedY = -ballSpeedY;
+            }
+
+            // Bounce off paddles
+            if (ballX - ballRadius < paddleWidth && ballY > player1Y && ballY < player1Y + paddleHeight) {
+                ballSpeedX = -ballSpeedX * 1.1;
+                ballSpeedY *= 1.1;
+            }
+            if (ballX + ballRadius > canvas.width - paddleWidth && ballY > player2Y && ballY < player2Y + paddleHeight) {
+                ballSpeedX = -ballSpeedX * 1.1;
+                ballSpeedY *= 1.1;
+            }
+
+            // Scoring
+            if (ballX < 0) {
+                score2++;
+                resetBall(false); // Serve to Player 1 (negative X)
+            }
+            if (ballX > canvas.width) {
+                score1++;
+                resetBall(true); // Serve to Player 2 (positive X)
+            }
+
+            // Update scores
+            scoresDiv.innerHTML = `${score1} - ${score2}`;
+
+            // Check win
+            if (score1 === 5 || score2 === 5) {
+                isGameRunning = false;
+                winnerText.innerText = score1 === 5 ? 'Player 1 Wins!' : 'Player 2 Wins!';
+                winScreen.style.display = 'flex';
+                return;
+            }
+
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw net
+            ctx.setLineDash([10, 10]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+
+            // Draw paddles
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, player1Y, paddleWidth, paddleHeight);
+            ctx.fillRect(canvas.width - paddleWidth, player2Y, paddleWidth, paddleHeight);
+
+            // Draw ball
+            ctx.beginPath();
+            ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        startBtn.addEventListener('click', () => {
+            startScreen.style.display = 'none';
+            score1 = 0;
+            score2 = 0;
+            scoresDiv.innerHTML = '0 - 0';
+            resetBall(Math.random() > 0.5);
+            isGameRunning = true;
+            update();
+        });
+
+        playAgainBtn.addEventListener('click', () => {
+            winScreen.style.display = 'none';
+            score1 = 0;
+            score2 = 0;
+            scoresDiv.innerHTML = '0 - 0';
+            resetPositions();
+            resetBall(Math.random() > 0.5);
+            isGameRunning = true;
+            update();
+        });
+    </script>
+</body>
+</html>
